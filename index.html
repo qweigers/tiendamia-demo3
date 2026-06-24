@@ -1,0 +1,156 @@
+import { useState, useEffect, useRef } from "react";
+
+const DEMO_FLOW = [
+  {
+    trigger: "Hi, I need help tracking my order.",
+    agent: "Hi! 👋 Welcome to Tiendamia Support. I'd be happy to help you track your order. Could you share your email address or order number?"
+  },
+  {
+    trigger: "Sure, my email is maria.lopez@gmail.com",
+    agentParts: [
+      "Thanks, Maria! 🔍 Give me just a second while I pull up your order...",
+      "Got it! Here's your latest update:\n\n📦 Order #TM-2024-88741\n🛒 Item: Apple AirPods Pro (2nd Gen)\n📍 Status: In transit — departed Miami warehouse\n🚚 Carrier: DHL Express\n📅 Est. Delivery: June 28, 2026\n\nYour package is on its way to Lima, Peru! 🇵🇪"
+    ]
+  },
+  {
+    trigger: "Can I get a tracking link?",
+    agent: "Of course! Here's your DHL tracking link:\n🔗 dhl.com/track/TM2024887412US\n\nYou can also track directly from your Tiendamia account at tiendamia.com. Is there anything else I can help you with? 😊"
+  }
+];
+
+function TypingIndicator() {
+  return (
+    <div style={{ display:"flex", alignItems:"center", gap:4, padding:"10px 14px", background:"#fff", borderRadius:"18px 18px 18px 4px", width:"fit-content", boxShadow:"0 1px 2px rgba(0,0,0,0.1)" }}>
+      {[0,1,2].map(i => (
+        <div key={i} style={{ width:8, height:8, borderRadius:"50%", background:"#aaa", animation:"bounce 1.2s infinite", animationDelay:`${i*0.2}s` }} />
+      ))}
+    </div>
+  );
+}
+
+function Bubble({ text, from, animate }) {
+  const isAgent = from === "agent";
+  return (
+    <div style={{ display:"flex", justifyContent: isAgent ? "flex-start" : "flex-end", marginBottom:6, animation: animate ? "fadeUp 0.3s ease" : "none" }}>
+      {isAgent && (
+        <div style={{ width:28, height:28, borderRadius:"50%", background:"#25D366", display:"flex", alignItems:"center", justifyContent:"center", marginRight:6, flexShrink:0, alignSelf:"flex-end", fontSize:14 }}>🤖</div>
+      )}
+      <div style={{ maxWidth:"72%", padding:"9px 13px", borderRadius: isAgent ? "18px 18px 18px 4px" : "18px 18px 4px 18px", background: isAgent ? "#fff" : "#DCF8C6", boxShadow:"0 1px 2px rgba(0,0,0,0.12)", fontSize:14, lineHeight:1.5, color:"#111", whiteSpace:"pre-wrap", wordBreak:"break-word" }}>
+        {text}
+        <div style={{ fontSize:11, color:"#999", textAlign:"right", marginTop:3 }}>
+          {new Date().toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" })}
+          {!isAgent && " ✓✓"}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const [messages, setMessages] = useState([]);
+  const [step, setStep] = useState(0);
+  const [typing, setTyping] = useState(false);
+  const [disabled, setDisabled] = useState(false);
+  const bottomRef = useRef(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior:"smooth" });
+  }, [messages, typing]);
+
+  const handleClick = async () => {
+    if (disabled || step >= DEMO_FLOW.length) return;
+    setDisabled(true);
+    const flow = DEMO_FLOW[step];
+
+    setMessages(prev => [...prev, { from:"user", text:flow.trigger, animate:true }]);
+    await new Promise(r => setTimeout(r, 800));
+    setTyping(true);
+
+    if (flow.agentParts) {
+      await new Promise(r => setTimeout(r, 1200));
+      setTyping(false);
+      setMessages(prev => [...prev, { from:"agent", text:flow.agentParts[0], animate:true }]);
+      await new Promise(r => setTimeout(r, 600));
+      setTyping(true);
+      await new Promise(r => setTimeout(r, 1800));
+      setTyping(false);
+      setMessages(prev => [...prev, { from:"agent", text:flow.agentParts[1], animate:true }]);
+    } else {
+      await new Promise(r => setTimeout(r, 1400));
+      setTyping(false);
+      setMessages(prev => [...prev, { from:"agent", text:flow.agent, animate:true }]);
+    }
+
+    setStep(s => s + 1);
+    setDisabled(false);
+  };
+
+  const isDone = step >= DEMO_FLOW.length;
+  const nextLabel = step < DEMO_FLOW.length ? DEMO_FLOW[step].trigger : null;
+
+  return (
+    <div style={{ display:"flex", flexDirection:"column", height:"100vh", maxWidth:420, margin:"0 auto", fontFamily:"-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", background:"#ECE5DD" }}>
+      <style>{`
+        @keyframes bounce { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-6px)} }
+        @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.7} }
+      `}</style>
+
+      {/* Header */}
+      <div style={{ background:"#075E54", padding:"10px 16px", display:"flex", alignItems:"center", gap:12, boxShadow:"0 1px 3px rgba(0,0,0,0.3)", flexShrink:0 }}>
+        <div style={{ width:40, height:40, borderRadius:"50%", background:"#25D366", display:"flex", alignItems:"center", justifyContent:"center", fontSize:20 }}>🛒</div>
+        <div>
+          <div style={{ color:"#fff", fontWeight:600, fontSize:15 }}>Tiendamia Support</div>
+          <div style={{ color:"#B2DFDB", fontSize:12 }}>Powered by Agentforce · online</div>
+        </div>
+      </div>
+
+      {/* Chat area */}
+      <div style={{ flex:1, overflowY:"auto", padding:"16px 12px 12px" }}>
+        {messages.length === 0 && (
+          <div style={{ textAlign:"center", color:"#888", fontSize:13, marginTop:60 }}>
+            👇 Tap the message bar to start
+          </div>
+        )}
+        {messages.map((m, i) => <Bubble key={i} {...m} />)}
+        {typing && (
+          <div style={{ display:"flex", alignItems:"flex-end", gap:6, marginBottom:6 }}>
+            <div style={{ width:28, height:28, borderRadius:"50%", background:"#25D366", display:"flex", alignItems:"center", justifyContent:"center", fontSize:14 }}>🤖</div>
+            <TypingIndicator />
+          </div>
+        )}
+        <div ref={bottomRef} />
+      </div>
+
+      {/* Input bar — acts as the tap target */}
+      <div style={{ background:"#f0f0f0", padding:"8px 10px", display:"flex", alignItems:"center", gap:8, flexShrink:0 }}>
+        {!isDone ? (
+          <div
+            onClick={handleClick}
+            style={{
+              flex:1, background:"#fff", borderRadius:24, padding:"10px 16px",
+              fontSize:14, color: disabled ? "#aaa" : "#333",
+              boxShadow:"0 1px 2px rgba(0,0,0,0.1)",
+              cursor: disabled ? "default" : "pointer",
+              userSelect:"none",
+              animation: !disabled ? "pulse 2s infinite" : "none",
+              transition:"color 0.2s"
+            }}
+          >
+            {disabled ? "..." : nextLabel}
+          </div>
+        ) : (
+          <div
+            onClick={() => { setMessages([]); setStep(0); setTyping(false); setDisabled(false); }}
+            style={{ flex:1, background:"#25D366", borderRadius:24, padding:"10px 16px", fontSize:14, color:"#fff", fontWeight:600, textAlign:"center", cursor:"pointer", boxShadow:"0 1px 2px rgba(0,0,0,0.2)" }}
+          >
+            🔄 Restart Demo
+          </div>
+        )}
+        <div style={{ width:40, height:40, borderRadius:"50%", background:"#25D366", display:"flex", alignItems:"center", justifyContent:"center", fontSize:18, cursor:"pointer", flexShrink:0 }} onClick={!disabled && !isDone ? handleClick : undefined}>
+          🎤
+        </div>
+      </div>
+    </div>
+  );
+}
